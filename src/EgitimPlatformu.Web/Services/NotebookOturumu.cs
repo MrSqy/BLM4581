@@ -8,7 +8,8 @@ namespace EgitimPlatformu.Web.Services;
 // /api/notebook/oturum WebSocket bağlantısının mesaj döngüsü. Sözleşme docs/NOTEBOOK_OTURUMU.md'de.
 // İstemci bir "calistir" mesajıyla hücre grubunu yollar; hücreler Jupyter köprüsünde aynı
 // çekirdekte sırayla çalışır, sonuçlar hücre hücre geri gönderilir. Aynı anda tek çalışma olur.
-public sealed class NotebookOturumu(INotebookCalistirmaServisi servis, ILogger<NotebookOturumu> logger)
+public sealed class NotebookOturumu(INotebookCalistirmaServisi servis, ILogger<NotebookOturumu> logger,
+    TimeSpan? bostaKalmaSiniri = null)
 {
     public const int AzamiMesaj = 256 * 1024;
     public const int AzamiHucre = 32;
@@ -30,9 +31,25 @@ public sealed class NotebookOturumu(INotebookCalistirmaServisi servis, ILogger<N
         {
             while (soket.State == WebSocketState.Open && !baglanti.IsCancellationRequested)
             {
-                using var bosta = CancellationTokenSource.CreateLinkedTokenSource(baglanti);
-                if (calisma is null || calisma.IsCompleted) bosta.CancelAfter(BostaKalmaSiniri);
-                var (mesaj, kapat) = await OkuAsync(soket, bosta.Token);
+                using var okumaIptali = CancellationTokenSource.CreateLinkedTokenSource(baglanti);
+                var okuma = OkuAsync(soket, okumaIptali.Token);
+                if (calisma is { IsCompleted: false }) await Task.WhenAny(okuma, calisma);
+
+                JsonElement? mesaj;
+                (WebSocketCloseStatus Durum, string Aciklama)? kapat;
+                try
+                {
+                    (mesaj, kapat) = await okuma.WaitAsync(bostaKalmaSiniri ?? BostaKalmaSiniri, baglanti);
+                }
+                catch (TimeoutException)
+                {
+                    // Kapanış çerçevesini, bekleyen okumayı iptal etmeden önce gönder.
+                    await KapatAsync(soket, WebSocketCloseStatus.NormalClosure, "Oturum boşta kaldığı için kapatıldı.");
+                    await okumaIptali.CancelAsync();
+                    try { await okuma; }
+                    catch (OperationCanceledException) when (okumaIptali.IsCancellationRequested) { }
+                    break;
+                }
                 if (kapat is not null)
                 {
                     await KapatAsync(soket, kapat.Value.Durum, kapat.Value.Aciklama);
@@ -70,10 +87,7 @@ public sealed class NotebookOturumu(INotebookCalistirmaServisi servis, ILogger<N
                 }
             }
         }
-        catch (OperationCanceledException) when (!baglanti.IsCancellationRequested)
-        {
-            await KapatAsync(soket, WebSocketCloseStatus.NormalClosure, "Oturum boşta kaldığı için kapatıldı.");
-        }
+        catch (OperationCanceledException) when (baglanti.IsCancellationRequested) { }
         catch (WebSocketException ex)
         {
             logger.LogInformation(ex, "Notebook oturumu istemci tarafından koptu.");
@@ -198,17 +212,25 @@ public sealed class NotebookOturumu(INotebookCalistirmaServisi servis, ILogger<N
 
     private async Task KapatAsync(WebSocket soket, WebSocketCloseStatus durum, string aciklama)
     {
-        await yazmaKilidi.WaitAsync();
+        using var sure = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try
         {
-            if (soket.State is WebSocketState.Open or WebSocketState.CloseReceived)
-                await soket.CloseAsync(durum, aciklama, CancellationToken.None);
+            await yazmaKilidi.WaitAsync(sure.Token);
+            try
+            {
+                if (soket.State is WebSocketState.Open or WebSocketState.CloseReceived)
+                    await soket.CloseOutputAsync(durum, aciklama, sure.Token);
+            }
+            finally
+            {
+                yazmaKilidi.Release();
+            }
+        }
+        catch (OperationCanceledException) when (sure.IsCancellationRequested)
+        {
+            soket.Abort();
         }
         catch (WebSocketException) { }
-        finally
-        {
-            yazmaKilidi.Release();
-        }
     }
 
     private static string? Metin(JsonElement mesaj, string alan) =>

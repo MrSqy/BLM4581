@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace EgitimPlatformu.Web.Tests;
@@ -154,13 +155,54 @@ public sealed class NotebookOturumuTests
         Assert.Equal(WebSocketCloseStatus.MessageTooBig, durum);
     }
 
+    [Fact]
+    public async Task CalismaBitinceSessizOturumKapanir()
+    {
+        var bitir = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var baglanti = await BaglanAsync(new SahteNotebook { Bitir = bitir.Task },
+            TimeSpan.FromMilliseconds(250));
+        await baglanti.AlAsync();
+        await baglanti.GonderAsync(new { tur = "calistir", istekId = "a", hucreler = new[] { "1" } });
+        Assert.Equal("basladi", Tur(await baglanti.AlAsync()));
+
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+        bitir.SetResult();
+        Assert.Equal("hucre", Tur(await baglanti.AlAsync()));
+        Assert.Equal("bitti", Tur(await baglanti.AlAsync()));
+
+        var (durum, aciklama) = await baglanti.KapanisAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(WebSocketCloseStatus.NormalClosure, durum);
+        Assert.Contains("boşta", aciklama);
+    }
+
+    [Fact]
+    public async Task GecersizMesajdanSonraIptalKapanisYanitiBeklemez()
+    {
+        var servis = new SahteNotebook { Bekle = true };
+        await using var baglanti = await BaglanAsync(servis);
+        await baglanti.AlAsync();
+        await baglanti.GonderAsync(new { tur = "calistir", istekId = "a", hucreler = new[] { "1" } });
+        Assert.Equal("basladi", Tur(await baglanti.AlAsync()));
+
+        await baglanti.HamGonderAsync("bozuk");
+        var (durum, _) = await baglanti.KapanisAsync();
+        Assert.Equal(WebSocketCloseStatus.InvalidPayloadData, durum);
+        await servis.IptalBildirimi.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
     private static string? Tur(JsonElement mesaj) => mesaj.GetProperty("tur").GetString();
 
-    private static WebApplicationFactory<Program> Uygulama(SahteNotebook servis) =>
+    private static WebApplicationFactory<Program> Uygulama(SahteNotebook servis, TimeSpan? bostaKalmaSiniri = null) =>
         new IdentityApplication().WithWebHostBuilder(b => b.ConfigureServices(s =>
         {
             s.RemoveAll<INotebookCalistirmaServisi>();
             s.AddSingleton<INotebookCalistirmaServisi>(servis);
+            if (bostaKalmaSiniri is not null)
+            {
+                s.RemoveAll<NotebookOturumu>();
+                s.AddTransient(sp => new NotebookOturumu(servis,
+                    sp.GetRequiredService<ILogger<NotebookOturumu>>(), bostaKalmaSiniri));
+            }
         }));
 
     private static async Task<string> TokenAsync(HttpClient http)
@@ -171,9 +213,9 @@ public sealed class NotebookOturumuTests
         return (await yanit.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
     }
 
-    private static async Task<Baglanti> BaglanAsync(SahteNotebook servis)
+    private static async Task<Baglanti> BaglanAsync(SahteNotebook servis, TimeSpan? bostaKalmaSiniri = null)
     {
-        var app = Uygulama(servis);
+        var app = Uygulama(servis, bostaKalmaSiniri);
         var http = await HttpAsync(app);
         var token = await TokenAsync(http);
         var istemci = app.Server.CreateWebSocketClient();
@@ -217,9 +259,9 @@ public sealed class NotebookOturumuTests
             return JsonDocument.Parse(veri.ToArray()).RootElement.Clone();
         }
 
-        public async Task<(WebSocketCloseStatus?, string?)> KapanisAsync()
+        public async Task<(WebSocketCloseStatus?, string?)> KapanisAsync(TimeSpan? sinir = null)
         {
-            using var zaman = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var zaman = new CancellationTokenSource(sinir ?? TimeSpan.FromSeconds(10));
             var sonuc = await soket.ReceiveAsync(new byte[1024], zaman.Token);
             Assert.Equal(WebSocketMessageType.Close, sonuc.MessageType);
             return (sonuc.CloseStatus, sonuc.CloseStatusDescription);
@@ -239,6 +281,8 @@ public sealed class NotebookOturumuTests
         public List<string[]> Cagrilar { get; } = [];
         public volatile bool Bekle;
         public bool IptalEdildi { get; private set; }
+        public TaskCompletionSource IptalBildirimi { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task? Bitir { get; init; }
         public NotebookCalistirmaSonucu? Sonuc { get; init; }
         public Exception? Firlat { get; init; }
 
@@ -246,10 +290,16 @@ public sealed class NotebookOturumuTests
         {
             Cagrilar.Add([.. hucreler]);
             if (Firlat is not null) throw Firlat;
+            if (Bitir is not null) await Bitir.WaitAsync(ct);
             if (Bekle)
             {
                 try { await Task.Delay(Timeout.Infinite, ct); }
-                catch (OperationCanceledException) { IptalEdildi = true; throw; }
+                catch (OperationCanceledException)
+                {
+                    IptalEdildi = true;
+                    IptalBildirimi.TrySetResult();
+                    throw;
+                }
             }
             if (Sonuc is not null) return Sonuc;
             var bos = JsonDocument.Parse("[]").RootElement;
