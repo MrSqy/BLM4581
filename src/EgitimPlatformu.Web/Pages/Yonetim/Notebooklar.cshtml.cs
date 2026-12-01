@@ -11,17 +11,18 @@ using Microsoft.EntityFrameworkCore;
 namespace EgitimPlatformu.Web.Pages.Yonetim;
 
 [RequestSizeLimit(3 * 1024 * 1024)]
-public sealed class NotebooklarModel(UygulamaDbContext db) : YonetimPageModel(db)
+public sealed class NotebooklarModel(UygulamaDbContext db, ILogger<NotebooklarModel> logger) : YonetimPageModel(db)
 {
-    [BindProperty, Required, StringLength(150)] public string Baslik { get; set; } = "";
-    [BindProperty, Range(1, int.MaxValue)] public int EgitimId { get; set; }
+    [BindProperty, Required(ErrorMessage = "Notebook başlığı zorunludur."), StringLength(150, ErrorMessage = "Başlık en fazla 150 karakter olabilir.")] public string Baslik { get; set; } = "";
+    [BindProperty, Range(1, int.MaxValue, ErrorMessage = "Geçerli bir ders seçin.")] public int EgitimId { get; set; }
     [BindProperty] public IFormFile? Belge { get; set; }
+    public string? Hata { get; private set; }
     public IReadOnlyList<NotebookKaydi> Kayitlar { get; private set; } = [];
     public IReadOnlyList<Egitim> Egitimler { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
-        await Yukle(ct);
+        if (!await Yukle(ct)) return Page();
         if (SilId.HasValue)
         {
             SilinecekAd = Kayitlar.FirstOrDefault(n => n.Id == SilId)?.Baslik;
@@ -32,7 +33,7 @@ public sealed class NotebooklarModel(UygulamaDbContext db) : YonetimPageModel(db
 
     public async Task<IActionResult> OnPostAsync(CancellationToken ct)
     {
-        await Yukle(ct);
+        if (!await Yukle(ct)) return Page();
         if (!Egitimler.Any(e => e.Id == EgitimId)) ModelState.AddModelError(nameof(EgitimId), "Ders bulunamadı.");
         if (!ModelState.IsValid) return Page();
         var icerik = NotebookBelgesiDuzenleyici.Bos().Yaz();
@@ -50,6 +51,11 @@ public sealed class NotebooklarModel(UygulamaDbContext db) : YonetimPageModel(db
                 catch (Exception ex) when (ex is JsonException or ArgumentException)
                 {
                     ModelState.AddModelError(nameof(Belge), "Geçerli bir nbformat 4 dosyası seçin.");
+                }
+                catch (IOException ex)
+                {
+                    logger.LogWarning(ex, "Yüklenen notebook dosyası okunamadı.");
+                    ModelState.AddModelError(nameof(Belge), "Dosya okunamadı. Dosyayı yeniden seçip deneyin.");
                 }
             }
         }
@@ -69,20 +75,45 @@ public sealed class NotebooklarModel(UygulamaDbContext db) : YonetimPageModel(db
     public async Task<IActionResult> OnPostSilAsync(int id, CancellationToken ct)
     {
         ModelState.Clear();
-        var kayit = await Db.Notebooklar.SingleOrDefaultAsync(n => n.Id == id && n.EgitimId != null, ct);
-        if (kayit is null) return NotFound();
-        SilId = id;
-        SilinecekAd = kayit.Baslik;
-        if (!SilmeOnayi()) { await Yukle(ct); return Page(); }
-        Db.Notebooklar.Remove(kayit);
-        if (!await Kaydet(ct)) { await Yukle(ct); return Page(); }
-        return RedirectToPage();
+        try
+        {
+            var kayit = await Db.Notebooklar.SingleOrDefaultAsync(n => n.Id == id && n.EgitimId != null, ct);
+            if (kayit is null) return NotFound();
+            SilId = id;
+            SilinecekAd = kayit.Baslik;
+            if (!SilmeOnayi()) { await Yukle(ct); return Page(); }
+            Db.Notebooklar.Remove(kayit);
+            if (!await Kaydet(ct)) { await Yukle(ct); return Page(); }
+            TempData["Bildirim"] = "Notebook silindi.";
+            return RedirectToPage();
+        }
+        catch (Exception ex) when (GonderimGecmisiHatasi.VeritabaniHatasiMi(ex))
+        {
+            ServisHatasi(ex);
+            return Page();
+        }
     }
 
-    private async Task Yukle(CancellationToken ct)
+    private async Task<bool> Yukle(CancellationToken ct)
     {
-        Kayitlar = await Db.Notebooklar.AsNoTracking().Where(n => n.EgitimId != null)
-            .OrderByDescending(n => n.GuncellendiUtc).ThenByDescending(n => n.Id).ToListAsync(ct);
-        Egitimler = await Db.Egitimler.AsNoTracking().OrderBy(e => e.Kod).ToListAsync(ct);
+        try
+        {
+            Kayitlar = await Db.Notebooklar.AsNoTracking().Where(n => n.EgitimId != null)
+                .OrderByDescending(n => n.GuncellendiUtc).ThenByDescending(n => n.Id).ToListAsync(ct);
+            Egitimler = await Db.Egitimler.AsNoTracking().OrderBy(e => e.Kod).ToListAsync(ct);
+            return true;
+        }
+        catch (Exception ex) when (GonderimGecmisiHatasi.VeritabaniHatasiMi(ex))
+        {
+            ServisHatasi(ex);
+            return false;
+        }
+    }
+
+    private void ServisHatasi(Exception ex)
+    {
+        logger.LogWarning(ex, "Notebook yönetim verileri okunamadı.");
+        Hata = "Notebook yönetimine şu anda ulaşılamıyor. Daha sonra yeniden deneyin.";
+        Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
     }
 }

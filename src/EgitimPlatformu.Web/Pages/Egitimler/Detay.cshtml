@@ -8,8 +8,8 @@
 else
 {
     <nav aria-label="İçerik yolu" class="lesson-breadcrumb"><a asp-page="/Egitimler/Index">Eğitimler</a><span aria-hidden="true">/</span><a asp-page="/Egitimler/Index" asp-route-kategoriId="@Model.Egitim.KategoriId">@(Model.Egitim.Kategori?.Ad ?? "Kategorisiz")</a><span aria-hidden="true">/</span><span aria-current="page">@Model.Egitim.Kod</span></nav>
-    <header class="page-heading lesson-heading"><p class="eyebrow">@Model.Egitim.Kod · @(Model.Egitim.Kategori?.Ad ?? "Kategorisiz")</p><h1>@Model.Egitim.Baslik</h1><p>@Model.Gorevler.Count görev · Kendi hızında öğren, uygulayarak pekiştir.</p></header>
-    <div class="row gy-4 gx-lg-5 lesson-layout">
+    <header class="page-heading lesson-heading"><h1>@Model.Egitim.Baslik</h1><span class="lesson-task-summary">@Model.Gorevler.Count görev</span></header>
+    <div class="row gy-3 gx-lg-4 lesson-layout">
         <aside class="col-lg-4 order-lg-2">
             <nav class="lesson-sidebar curriculum-panel" aria-labelledby="curriculum-title">
                 <div class="curriculum-heading"><h2 id="curriculum-title">@(Model.Egitim.Kategori?.Ad ?? "Kategorisiz ders")</h2>
@@ -32,7 +32,7 @@ else
             </nav>
         </aside>
         <div class="col-lg-8 order-lg-1">
-            <section id="ders-icerigi" class="content-panel" aria-labelledby="content-title"><h2 id="content-title" class="panel-title">Ders içeriği</h2>
+            <section id="ders-icerigi" class="content-panel" aria-label="Ders içeriği">
                 @if (string.IsNullOrWhiteSpace(Model.IcerikHtml)) { <p>Bu dersin içeriği henüz eklenmemiş.</p> }
                 else { <div class="markdown-content">@Html.Raw(Model.IcerikHtml)</div> }
                 @if (Model.IlerlemeMesaji is { } mesaj) { <p role="status" class="mt-3">@mesaj</p> }
@@ -47,9 +47,13 @@ else
                     <span class="badge text-bg-success mt-3">Ders tamamlandı</span>
                 }
             </section>
-            @if (Model.Notebooklar.Count > 0)
+            @if (Model.NotebookHatasi is { } notebookHatasi)
             {
-                <section class="content-panel mt-4" aria-labelledby="notebook-title">
+                <p class="alert alert-warning mt-3" role="status">@notebookHatasi</p>
+            }
+            else if (Model.Notebooklar.Count > 0)
+            {
+                <section class="content-panel mt-3" aria-labelledby="notebook-title">
                     <h2 id="notebook-title" class="panel-title">Notebook’lar</h2>
                     <ul>
                     @foreach (var notebook in Model.Notebooklar)
@@ -61,17 +65,17 @@ else
             }
             @if (!string.IsNullOrWhiteSpace(Model.Egitim.BaslangicKodu))
             {
-                <section id="baslangic-kodu" class="content-panel mt-4" aria-labelledby="starter-title"><h2 id="starter-title" class="panel-title">Başlangıç kodu</h2><p class="section-note">Bu şablonu aşağıdaki kod alanında düzenleyebilirsin.</p><pre class="starter-code"><code>@Model.Egitim.BaslangicKodu</code></pre></section>
+                <section id="baslangic-kodu" class="content-panel mt-3" aria-labelledby="starter-title"><h2 id="starter-title" class="panel-title">Başlangıç kodu</h2><p class="section-note">Bu şablonu aşağıdaki kod alanında düzenleyebilirsin.</p><pre class="starter-code"><code>@Model.Egitim.BaslangicKodu</code></pre></section>
             }
             <partial name="_KodEditoru" model="Model" />
-            <section id="gorevler" class="content-panel mt-4" aria-labelledby="tasks-title"><h2 id="tasks-title" class="panel-title">Görevler <span class="task-count">@Model.Gorevler.Count</span></h2>
+            <section id="gorevler" class="content-panel mt-3" aria-labelledby="tasks-title"><h2 id="tasks-title" class="panel-title">Görevler <span class="task-count">@Model.Gorevler.Count</span></h2>
                 @if (Model.Gorevler.Count == 0) { <p>Bu derse henüz görev eklenmemiş.</p> }
                 @foreach (var gorev in Model.Gorevler)
                 {
                     <details class="task-item" id="gorev-@gorev.Id"><summary><span class="task-no">@(gorev.No?.ToString() ?? "—")</span><span>@gorev.Baslik</span></summary><div class="markdown-content task-content">@Html.Raw(gorev.AciklamaHtml)</div></details>
                 }
             </section>
-            <nav class="lesson-pagination content-panel mt-4" aria-label="Dersler arasında gezinme">
+            <nav class="lesson-pagination content-panel mt-3" aria-label="Dersler arasında gezinme">
                 @if (Model.OncekiDers is { } onceki) { <a class="btn btn-outline-primary" asp-page="./Detay" asp-route-id="@onceki.Id" rel="prev">← Önceki ders <span>@onceki.Kod · @onceki.Baslik</span></a> }
                 <a class="text-link" asp-page="./Index">Eğitimlere dön</a>
                 @if (Model.SonrakiDers is { } sonraki) { <a class="btn btn-primary" asp-page="./Detay" asp-route-id="@sonraki.Id" rel="next">Sonraki ders → <span>@sonraki.Kod · @sonraki.Baslik</span></a> }

@@ -1,0 +1,58 @@
+@model EgitimPlatformu.Web.Pages.Notebooklar.DetayModel
+<div id="notebook-cells" data-version="@Model.Kayit.Surum" data-editable="@(Model.Duzenlenebilir ? "true" : "false")" data-focus="@Model.Odak" data-message="@Model.IslemMesaji">
+@if (Model.Hucreler.Count == 0) { <p>Notebook’ta henüz hücre yok.</p> }
+@for (var sira = 0; sira <= Model.Hucreler.Count; sira++)
+{
+    @if (Model.Duzenlenebilir)
+    {
+        <form method="post" asp-page-handler="Hucre" asp-route-id="@Model.Kayit.Id" class="saved-notebook-actions saved-notebook-insert" data-insert-form>
+            <input type="hidden" name="surum" value="@Model.Kayit.Surum" />
+            <input type="hidden" name="ekleSira" value="@sira" />
+            <button class="btn btn-sm btn-outline-primary" name="islem" value="kod" title="Buraya kod hücresi ekle" aria-label="Kod hücresi ekle">+ Kod</button>
+            <button class="btn btn-sm btn-outline-primary" name="islem" value="markdown" title="Buraya Markdown hücresi ekle" aria-label="Markdown hücresi ekle">+ Metin</button>
+        </form>
+    }
+    if (sira == Model.Hucreler.Count) { continue; }
+    var hucre = Model.Hucreler[sira];
+    <section class="saved-notebook-cell" data-cell="@sira" data-type="@hucre.Tur" aria-labelledby="notebook-cell-title-@sira">
+        <header class="saved-cell-heading" id="notebook-cell-title-@sira">
+            <span class="saved-cell-number">@(sira + 1).</span><span class="visually-hidden">@(hucre.Tur == "code" ? "Kod" : hucre.Tur == "markdown" ? "Markdown" : "Ham hücre") hücresi</span>
+            @if (Model.Duzenlenebilir)
+            {
+                <div class="saved-cell-tools" role="group" aria-label="@(sira + 1). hücre işlemleri">
+                    <button type="submit" form="notebook-form-@sira" class="btn btn-sm saved-cell-save" name="islem" value="kaydet" title="Hücreyi kaydet" aria-label="@(sira + 1). hücreyi kaydet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" /></svg></button>
+                    @if (hucre.Tur == "markdown") { <button type="button" class="btn btn-sm btn-light" data-mode-toggle title="Düzenleme ve güvenli önizleme arasında geçiş" aria-label="Markdown önizlemesi" hidden><svg data-mode-edit width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5" /></svg><svg data-mode-preview width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg></button> }
+                    <button type="submit" form="notebook-form-@sira" class="btn btn-sm btn-light" name="islem" value="yukari" disabled="@(sira == 0)" title="Yukarı taşı" aria-label="@(sira + 1). hücreyi yukarı taşı">↑</button>
+                    <button type="submit" form="notebook-form-@sira" class="btn btn-sm btn-light" name="islem" value="asagi" disabled="@(sira + 1 == Model.Hucreler.Count)" title="Aşağı taşı" aria-label="@(sira + 1). hücreyi aşağı taşı">↓</button>
+                    <button type="submit" form="notebook-form-@sira" class="btn btn-sm btn-outline-danger" name="islem" value="sil" title="Hücreyi sil" aria-label="@(sira + 1). hücreyi sil">×</button>
+                </div>
+            }
+        </header>
+        @if (Model.Duzenlenebilir)
+        {
+            @if (hucre.Tur == "markdown") { <div class="markdown-content" data-preview hidden>@Html.Raw(Model.MarkdownHtml(hucre.Kaynak))</div> }
+            <form id="notebook-form-@sira" method="post" asp-page-handler="Hucre" asp-route-id="@Model.Kayit.Id" class="saved-notebook-editor" data-cell-form>
+                <input type="hidden" name="surum" value="@Model.Kayit.Surum" />
+                <input type="hidden" name="sira" value="@sira" />
+                <div data-source-editor>
+                    <label for="kaynak-@sira" class="visually-hidden">@(sira + 1). hücrenin kaynağı</label>
+                    <textarea id="kaynak-@sira" name="kaynak" rows="@Math.Clamp(hucre.Kaynak.Split('\n').Length, 3, 12)" class="form-control @(hucre.Tur == "code" ? "saved-code-editor" : "")" spellcheck="false" wrap="@(hucre.Tur == "code" ? "off" : "soft")">@hucre.Kaynak</textarea>
+                </div>
+                <span class="saved-draft-state" role="status" data-draft-state></span>
+            </form>
+        }
+        else if (hucre.Tur == "markdown")
+        {
+            <div class="markdown-content">@Html.Raw(Model.MarkdownHtml(hucre.Kaynak))</div>
+        }
+        else
+        {
+            <pre class="saved-notebook-code" tabindex="0" aria-label="Hücre kaynağı"><code>@hucre.Kaynak</code></pre>
+        }
+        @if (hucre.Ciktilar is { } ciktilar && ciktilar != "[]")
+        {
+            <details class="saved-notebook-output"><summary>Kayıtlı çıktılar</summary><pre tabindex="0"><code>@ciktilar</code></pre></details>
+        }
+    </section>
+}
+</div>

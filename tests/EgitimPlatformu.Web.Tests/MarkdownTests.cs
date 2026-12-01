@@ -36,4 +36,46 @@ public sealed class MarkdownTests
         Assert.Contains("&lt;script&gt;", html);
         Assert.Contains("href=\"https://example.test\"", html);
     }
+
+    [Theory]
+    [InlineData("# İlk Python programı")]
+    [InlineData("# PY-01 — İlk Python programı")]
+    [InlineData("# PY-01 – İlk Python programı")]
+    [InlineData("# PY-01 - İlk Python programı")]
+    [InlineData("# PY-01: İlk Python programı")]
+    [InlineData("# **PY-01 — İlk Python programı**")]
+    [InlineData("# `PY-01` — İlk Python programı")]
+    [InlineData("İlk Python programı\n==================")]
+    public void YalnizIlkVeEslesenDersBasligiGorunumdenCikarilir(string baslik)
+    {
+        var kaynak = baslik + "\n\n## Konu anlatımı\n\nÖzgün açıklama.\n\n```python\nprint(42)\n```";
+        var html = new MarkdownServisi().DersHtml(kaynak, "PY-01", "İlk Python programı");
+        Assert.DoesNotContain("<h1>", html);
+        Assert.Contains("<h2>Konu anlatımı</h2>", html);
+        Assert.Contains("Özgün açıklama.", html);
+        Assert.Contains("print(42)", html);
+    }
+
+    [Theory]
+    [InlineData("# Anlamlı farklı başlık\n\nAçıklama")]
+    [InlineData("# PY-01 — İlk Python programı: görevler\n\nAçıklama")]
+    [InlineData("## İlk Python programı\n\nAçıklama")]
+    [InlineData("Giriş açıklaması\n\n# İlk Python programı")]
+    [InlineData("```python\n# İlk Python programı\n```\n\n# İlk Python programı")]
+    [InlineData("# [İlk Python programı](https://example.test)\n\nAçıklama")]
+    public void AnlamliBolumlerSonrakiBasliklarVeKodBloklariAynenKorunur(string kaynak)
+    {
+        var servis = new MarkdownServisi();
+        Assert.Equal(servis.Html(kaynak), servis.DersHtml(kaynak, "PY-01", "İlk Python programı"));
+    }
+
+    [Fact]
+    public void DersBasligiKaldirilirkenXssKorumasinaDevamEdilir()
+    {
+        var html = new MarkdownServisi().DersHtml("# Ders\n\n<script>alert(1)</script>\n\n[tıkla](javascript:alert%281%29)\n\n![resim](https://example.test/izle.png)", "D-01", "Ders");
+        Assert.DoesNotContain("<h1>", html);
+        Assert.DoesNotContain("<script", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<img", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("href=\"javascript:", html, StringComparison.OrdinalIgnoreCase);
+    }
 }

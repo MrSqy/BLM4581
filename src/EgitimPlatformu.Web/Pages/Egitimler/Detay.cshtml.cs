@@ -25,6 +25,7 @@ public class DetayModel(UygulamaDbContext db, MarkdownServisi markdown, ILogger<
     public bool CalistirmayaIzinVar { get; private set; }
     public DersIlerlemesi? Ilerleme { get; private set; }
     public List<NotebookBaglantisi> Notebooklar { get; private set; } = [];
+    public string? NotebookHatasi { get; private set; }
     [TempData] public string? IlerlemeMesaji { get; set; }
     // Kuyruk ve çalıştırıcı üst sınırından sonra yanıt/kayıt için 15 saniye ayır.
     public int IstekZamanAsimiMs => (int)Math.Clamp(
@@ -53,16 +54,24 @@ public class DetayModel(UygulamaDbContext db, MarkdownServisi markdown, ILogger<
                 if (konum > 0) OncekiDers = KategoriDersleri[konum - 1];
                 if (konum >= 0 && konum + 1 < KategoriDersleri.Count) SonrakiDers = KategoriDersleri[konum + 1];
             }
-            IcerikHtml = markdown.Html(Egitim.IcerikMarkdown);
+            IcerikHtml = markdown.DersHtml(Egitim.IcerikMarkdown, Egitim.Kod, Egitim.Baslik);
             Gorevler = Egitim.Gorevler.Where(g => g.Aktif).OrderBy(g => g.No).ThenBy(g => g.Id)
                 .Select(g => new GorevIcerigi(g.Id, g.No, g.Baslik, markdown.Html(g.Aciklama),
                     g.Tur, g.BaslangicKodu, g.Tur == "kod" && g.KontrolJson != null)).ToList();
             CalistirmayaIzinVar = User.Identity?.IsAuthenticated == true || await erisim.IlkDers(Egitim, cancellationToken);
             if (User.FindFirstValue(ClaimTypes.NameIdentifier) is { } kullaniciId)
             {
-                Notebooklar = await db.Notebooklar.AsNoTracking().Where(n => n.EgitimId == Egitim.Id)
+                try
+                {
+                    Notebooklar = await db.Notebooklar.AsNoTracking().Okunabilir(kullaniciId).Where(n => n.EgitimId == Egitim.Id)
                     .OrderBy(n => n.Baslik).ThenBy(n => n.Id)
                     .Select(n => new NotebookBaglantisi(n.Id, n.Baslik)).ToListAsync(cancellationToken);
+                }
+                catch (Exception ex) when (GonderimGecmisiHatasi.VeritabaniHatasiMi(ex))
+                {
+                    logger.LogWarning(ex, "Ders notebook'ları okunamadı: {EgitimId}", id);
+                    NotebookHatasi = "Bu dersin notebook’larına şu anda ulaşılamıyor. Ders içeriğini kullanmaya devam edebilirsin.";
+                }
                 try { Ilerleme = (await ilerleme.ListeAsync(kullaniciId, cancellationToken, Egitim.Id)).SingleOrDefault(); }
                 catch (Exception ex) when (GonderimGecmisiHatasi.VeritabaniHatasiMi(ex))
                 {
