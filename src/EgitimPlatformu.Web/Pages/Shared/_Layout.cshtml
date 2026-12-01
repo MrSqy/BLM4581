@@ -63,7 +63,7 @@
     <main id="ana-icerik" tabindex="-1" class="@(ViewData["IsHome"] is true ? "home-content" : "container secondary-page")">
         @if (TempData["Bildirim"] is string bildirim)
         {
-            <div class="container pt-3"><div class="alert alert-success mb-0" role="status">@bildirim</div></div>
+            <div class="site-notice @(ViewData["IsHome"] is true ? "container" : "")"><div class="alert alert-success" role="status">@bildirim</div></div>
         }
         @RenderBody()
     </main>

@@ -48,10 +48,12 @@ public sealed class NotebookBelgesiDuzenleyici
             _ => ""
     };
 
-    public bool Degistir(string islem, int sira, string? kaynak)
+    public bool Degistir(string islem, int sira, string? kaynak, int? ekleSira = null)
     {
         if (islem is "kod" or "markdown")
         {
+            var yer = ekleSira ?? Hucreler.Count;
+            if (yer < 0 || yer > Hucreler.Count) return false;
             var hucre = new JsonObject
             {
                 ["cell_type"] = islem == "kod" ? "code" : islem,
@@ -59,7 +61,7 @@ public sealed class NotebookBelgesiDuzenleyici
             };
             if (belge["nbformat_minor"]!.GetValue<int>() >= 5) hucre["id"] = Guid.NewGuid().ToString("N");
             if (islem == "kod") { hucre["outputs"] = new JsonArray(); hucre["execution_count"] = null; }
-            Hucreler.Add(hucre);
+            Hucreler.Insert(yer, hucre);
             return true;
         }
         if (sira < 0 || sira >= Hucreler.Count) return false;
