@@ -135,6 +135,17 @@ public class NotebookYonetimTests
         Assert.Contains($"href=\"/Notebooklar/Detay/{bir}\"", html); Assert.Contains($"href=\"/Notebooklar/Detay/{iki}\"", html);
         Assert.DoesNotContain($"href=\"/Notebooklar/Detay/{diger}\"", html); Assert.DoesNotContain($"href=\"/Notebooklar/Detay/{kisisel}\"", html);
         Assert.DoesNotContain("href=\"/Notebook\"", html);
+        foreach (var istemci in new[] { admin, ogrenci })
+        {
+            var dersHtml = await istemci.GetStringAsync("/Egitimler/Detay/1");
+            var kisayollar = Regex.Match(dersHtml, "<div class=\"curriculum-anchors\">(.*?)</div>", RegexOptions.Singleline).Groups[1].Value;
+            Assert.Equal(new[] { "ders-icerigi", "ders-notebooklari", "kod-editoru", "gorevler" },
+                Regex.Matches(kisayollar, "href=\"#([^\"]+)\"").Select(m => m.Groups[1].Value));
+            Assert.Contains("<section id=\"ders-notebooklari\"", dersHtml);
+            var bosDers = await istemci.GetStringAsync("/Egitimler/Detay/3");
+            Assert.DoesNotContain("href=\"#ders-notebooklari\"", bosDers);
+            Assert.DoesNotContain("id=\"ders-notebooklari\"", bosDers);
+        }
         var adres = $"/Notebooklar/Detay/{bir}";
         Assert.Contains("NISA-KAYIT", await ogrenci.GetStringAsync(adres));
         Assert.DoesNotContain("name=\"islem\"", await ogrenci.GetStringAsync(adres));
@@ -142,7 +153,9 @@ public class NotebookYonetimTests
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
         Assert.DoesNotContain("notebook-title", await ogrenci.GetStringAsync("/Egitimler/Detay/3"));
         using var misafir = await app.IstemciAsync();
-        Assert.DoesNotContain("notebook-title", await misafir.GetStringAsync("/Egitimler/Detay/1"));
+        var misafirHtml = await misafir.GetStringAsync("/Egitimler/Detay/1");
+        Assert.DoesNotContain("notebook-title", misafirHtml);
+        Assert.DoesNotContain("href=\"#ders-notebooklari\"", misafirHtml);
         Assert.Equal(HttpStatusCode.Redirect, (await misafir.GetAsync(adres)).StatusCode);
     }
 
