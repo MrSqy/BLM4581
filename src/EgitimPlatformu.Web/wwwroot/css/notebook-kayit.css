@@ -40,7 +40,11 @@
 .saved-notebook-insert .btn { min-height: 26px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; white-space: nowrap; }
 .saved-notebook-insert:hover, .saved-notebook-insert:focus-within, .saved-notebook-insert:only-of-type { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .saved-notebook-insert { transition: none; } }
-@media (hover: none), (pointer: coarse) { .saved-notebook-insert { opacity: 1; } .saved-notebook-insert .btn { min-height: 36px; } .saved-cell-tools .btn { min-height: 36px; min-width: 36px; } }
+@media (hover: none), (pointer: coarse) {
+    .saved-notebook-insert { opacity: 1; }
+    .saved-notebook-insert .btn { min-height: 44px; }
+    .saved-cell-tools .btn { min-height: 44px; min-width: 44px; }
+}
 .saved-notebook-output { margin-top: 10px; color: var(--muted); font-size: .8rem; }
 .saved-notebook-output summary { cursor: pointer; }
 .saved-notebook-output pre { max-width: 100%; max-height: 20rem; padding: 10px 12px; margin: 8px 0 0; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: .78rem; white-space: pre; overflow: auto; }

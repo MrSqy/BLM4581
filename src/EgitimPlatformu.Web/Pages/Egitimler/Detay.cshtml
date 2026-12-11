@@ -14,7 +14,11 @@ else
             <nav class="lesson-sidebar curriculum-panel" aria-labelledby="curriculum-title">
                 <div class="curriculum-heading"><h2 id="curriculum-title">@(Model.Egitim.Kategori?.Ad ?? "Kategorisiz ders")</h2>
                     <p class="curriculum-subtitle">Eğitim içeriği</p>
-                    <div class="curriculum-anchors"><a href="#ders-icerigi">İçerik</a><a href="#kod-editoru">Kod editörü</a><a href="#gorevler">Görevler</a></div>
+                    <div class="curriculum-anchors">
+                        <a href="#ders-icerigi">İçerik</a>
+                        @if (Model.NotebookHatasi is null && Model.Notebooklar.Count > 0) { <a href="#ders-notebooklari">Notebook</a> }
+                        <a href="#kod-editoru">Kod editörü</a><a href="#gorevler">Görevler</a>
+                    </div>
                     <button type="button" class="btn btn-outline-primary d-lg-none w-100 mt-2" data-bs-toggle="collapse" data-bs-target="#egitim-icerigi" aria-expanded="false" aria-controls="egitim-icerigi">Ders menüsünü aç / kapat</button>
                 </div>
                 <div id="egitim-icerigi" class="collapse d-lg-block curriculum-body">
@@ -53,7 +57,7 @@ else
             }
             else if (Model.Notebooklar.Count > 0)
             {
-                <section class="content-panel mt-3" aria-labelledby="notebook-title">
+                <section id="ders-notebooklari" class="content-panel mt-3" aria-labelledby="notebook-title">
                     <h2 id="notebook-title" class="panel-title">Notebook’lar</h2>
                     <ul>
                     @foreach (var notebook in Model.Notebooklar)
