@@ -1,0 +1,13 @@
+@page
+@model EgitimPlatformu.Web.Pages.Yonetim.NotebookSablonlariModel
+@{ ViewData["Title"] = "Notebook şablonları"; }
+<partial name="_Menu" />
+<header class="page-heading"><h1>Notebook şablonları</h1><p>Notebook şablonlarının yönetim alanı.</p></header>
+<section class="content-panel" aria-labelledby="template-list-title">
+    <h2 id="template-list-title" class="h5">Şablon listesi</h2>
+    <p id="template-integration-note" class="section-note" role="status">Şablon servisi henüz bağlanmadı. Kayıtlar listelenmiyor; oluşturma ve düzenleme işlemleri kullanılamıyor.</p>
+    <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="Şablon işlemleri" aria-describedby="template-integration-note">
+        <button type="button" class="btn btn-sm btn-primary" disabled>Şablon oluştur</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" disabled>Şablon düzenle</button>
+    </div>
+</section>

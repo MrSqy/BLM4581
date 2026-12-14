@@ -15,6 +15,16 @@ else
         <a class="btn btn-sm btn-outline-primary saved-notebook-back" asp-page="/Egitimler/Detay" asp-route-id="@ders">← Derse dön</a>
     }
 </header>
+<div class="saved-notebook-kernel">
+    <label for="notebook-kernel" class="form-label">Belgede tanımlı çekirdek</label>
+    <select id="notebook-kernel" class="form-select form-select-sm" disabled aria-describedby="notebook-kernel-note">
+        <option value="" selected="@(Model.CekirdekTuru is null)">Belirlenemedi</option>
+        <option value="python" selected="@(Model.CekirdekTuru == "python")">Python</option>
+        <option value="csharp" selected="@(Model.CekirdekTuru == "csharp")">C#</option>
+    </select>
+    @if (!string.IsNullOrWhiteSpace(Model.CekirdekAdi)) { <small class="saved-kernel-name">kernelspec: @Model.CekirdekAdi</small> }
+    <p id="notebook-kernel-note" class="form-text">Bu alan yalnızca belge bilgisini gösterir. Çekirdek değiştirme henüz bağlı değil; C# çalıştırma desteği sunulmaz.</p>
+</div>
 <p id="notebook-feedback" role="status" aria-live="polite" aria-atomic="true" class="alert @(Model.BildirimTuru == "warning" ? "alert-warning" : "alert-success")" hidden="@(Model.Bildirim is null)">@Model.Bildirim</p>
 @if (Model.Duzenlenebilir)
 {

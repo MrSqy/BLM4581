@@ -42,6 +42,63 @@ public class NotebookYonetimTests
         Assert.NotEmpty(token); return WebUtility.HtmlDecode(token);
     }
 
+    [Theory]
+    [InlineData(null, null, "")]
+    [InlineData("python3", "python", "python")]
+    [InlineData("python3", null, "python")]
+    [InlineData("belge-cekirdegi", "C#", "csharp")]
+    [InlineData("belge-cekirdegi", "csharp", "csharp")]
+    [InlineData("bilinmeyen", null, "")]
+    [InlineData("bilinmeyen", "javascript", "")]
+    [InlineData("python3", "csharp", "")]
+    public async Task CekirdekSecimiMetadataGosterirVeKayitYapmaz(string? ad, string? dil, string beklenen)
+    {
+        using var app = new IdentityApplication(); using var admin = await app.IstemciAsync();
+        var user = await Giris(app, admin, "admin@example.test", true);
+        var belge = System.Text.Json.Nodes.JsonNode.Parse(Belge)!;
+        if (ad is not null)
+        {
+            var spec = new System.Text.Json.Nodes.JsonObject { ["name"] = ad };
+            if (dil is not null) spec["language"] = dil;
+            belge["metadata"]!["kernelspec"] = spec;
+        }
+        var kaynak = belge.ToJsonString();
+        var id = await Kayit(app, user, "Çekirdek bilgisi", belge: kaynak);
+        using var ogrenci = await app.IstemciAsync(); await Giris(app, ogrenci, "ogrenci@example.test");
+        foreach (var c in new[] { admin, ogrenci })
+        {
+            var html = await c.GetStringAsync($"/Notebooklar/Detay/{id}");
+            var select = Regex.Match(html, "<select[^>]*id=\"notebook-kernel\"[^>]*>.*?</select>", RegexOptions.Singleline).Value;
+            Assert.NotEmpty(select); Assert.Contains("disabled", select); Assert.DoesNotContain("name=", select);
+            Assert.Contains("aria-describedby=\"notebook-kernel-note\"", select);
+            Assert.Contains($"value=\"{beklenen}\" selected", select);
+            Assert.Contains("C# çalıştırma desteği sunulmaz", WebUtility.HtmlDecode(html));
+        }
+        using var scope = app.Services.CreateScope();
+        var kayit = await scope.ServiceProvider.GetRequiredService<UygulamaDbContext>().Notebooklar.SingleAsync();
+        Assert.Equal(kaynak, kayit.IcerikJson); Assert.Equal(1, kayit.Surum);
+    }
+
+    [Fact]
+    public async Task SablonHazirlikSayfasiYalnizYoneticideVeIslemlerPasif()
+    {
+        const string path = "/Yonetim/NotebookSablonlari";
+        using var app = new IdentityApplication(); using var c = await app.IstemciAsync();
+        Assert.Equal(HttpStatusCode.Redirect, (await c.GetAsync(path)).StatusCode);
+        await Giris(app, c, "ogrenci@example.test");
+        Assert.Equal(HttpStatusCode.Redirect, (await c.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await c.PostAsync(path, new FormUrlEncodedContent([]))).StatusCode);
+        using var admin = await app.IstemciAsync(); await Giris(app, admin, "admin@example.test", true);
+        var html = await admin.GetStringAsync(path);
+        var section = Regex.Match(html, "<section[^>]*aria-labelledby=\"template-list-title\"[^>]*>.*?</section>", RegexOptions.Singleline).Value;
+        Assert.NotEmpty(section); Assert.Contains("Şablon servisi henüz bağlanmadı", WebUtility.HtmlDecode(section));
+        var buttons = Regex.Matches(section, "<button[^>]*>");
+        Assert.Equal(2, buttons.Count); Assert.All(buttons.Cast<Match>(), b => Assert.Contains("disabled", b.Value));
+        Assert.DoesNotContain("<form", section); Assert.DoesNotContain("<input", section);
+        using var scope = app.Services.CreateScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<UygulamaDbContext>().Notebooklar.ToListAsync());
+    }
+
     [Fact]
     public async Task YonetimAnonimVeOgrenciyeKapaliKisiselKayitBaskaHesabaGizli()
     {

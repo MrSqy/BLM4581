@@ -21,6 +21,8 @@ public sealed class DetayModel(UygulamaDbContext db, MarkdownServisi markdown, I
     public NotebookKaydi Kayit { get; private set; } = null!;
     public IReadOnlyList<NotebookHucreGorunumu> Hucreler { get; private set; } = [];
     public bool Duzenlenebilir { get; private set; }
+    public string? CekirdekTuru { get; private set; }
+    public string? CekirdekAdi { get; private set; }
     public string? Hata { get; private set; }
     public int? Odak { get; private set; }
     public string? IslemMesaji { get; private set; }
@@ -39,10 +41,33 @@ public sealed class DetayModel(UygulamaDbContext db, MarkdownServisi markdown, I
             Kayit = kayit;
             Duzenlenebilir = await Yazilabilir.AnyAsync(n => n.Id == id, ct);
             Hucreler = NotebookBelgesiDuzenleyici.Oku(kayit.IcerikJson).OkuHucreler();
+            CekirdekBilgisiniOku(kayit.IcerikJson);
             return Page();
         }
         catch (Exception ex) when (GonderimGecmisiHatasi.VeritabaniHatasiMi(ex)) { return ServisHatasi(ex); }
         catch (Exception ex) when (ex is JsonException or ArgumentException) { return BelgeHatasi(ex); }
+    }
+
+    // Yalnız görünüm bilgisi; çekirdek değiştirme veya çalıştırma sözleşmesi değildir.
+    private void CekirdekBilgisiniOku(string json)
+    {
+        using var belge = JsonDocument.Parse(json);
+        if (!belge.RootElement.TryGetProperty("metadata", out var metadata) ||
+            metadata.ValueKind != JsonValueKind.Object ||
+            !metadata.TryGetProperty("kernelspec", out var spec) || spec.ValueKind != JsonValueKind.Object) return;
+        CekirdekAdi = spec.TryGetProperty("name", out var ad) && ad.ValueKind == JsonValueKind.String ? ad.GetString() : null;
+        if (spec.TryGetProperty("language", out var dilAlani) && dilAlani.ValueKind != JsonValueKind.String) return;
+        var dil = spec.TryGetProperty("language", out var language) && language.ValueKind == JsonValueKind.String
+            ? language.GetString()?.Trim().ToLowerInvariant() : null;
+        // Bilinmeyen dillerde Python varsayma; çelişkili Python adı/dilini de seçili gösterme.
+        if (string.Equals(CekirdekAdi, "python3", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(dil) && dil != "python") return;
+        CekirdekTuru = dil switch
+        {
+            "python" => "python",
+            "c#" or "csharp" => "csharp",
+            null or "" when string.Equals(CekirdekAdi, "python3", StringComparison.OrdinalIgnoreCase) => "python",
+            _ => null
+        };
     }
 
     public async Task<IActionResult> OnPostHucreAsync(int id, [Range(1, int.MaxValue - 1)] int surum,
