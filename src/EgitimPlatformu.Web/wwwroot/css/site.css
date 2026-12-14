@@ -141,7 +141,7 @@ main:focus { outline: none; }
 .course-body { padding: 22px 20px 18px; flex: 1; display: flex; flex-direction: column; }
 .course-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; font-size: .63rem; color: #627169; margin-bottom: 16px; }
 .level-badge { padding: 3px 7px; background: #f2f5ef; border-radius: 4px; color: #4f6349; font-weight: 600; }
-.course-body h3 { font-size: 1.12rem; line-height: 1.45; letter-spacing: -.025em; font-weight: 700; margin-bottom: 10px; }
+.course-body h3 { font-size: 1.12rem; line-height: 1.45; letter-spacing: -.025em; font-weight: 700; margin-bottom: 10px; overflow-wrap: anywhere; }
 .course-link { color: var(--ink); text-decoration: none; }
 .course-link::after { content: ""; position: absolute; inset: 0; }
 .course-link:focus-visible { outline: none; }
@@ -295,7 +295,7 @@ main:focus { outline: none; }
 .logout-panel .eyebrow { margin-bottom: 15px; color: var(--primary-color); }
 .lesson-breadcrumb { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .78rem; margin-bottom: 12px; }
 .lesson-heading { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; max-width: none; margin-bottom: 16px; }
-.secondary-page .lesson-heading h1 { margin: 0; }
+.secondary-page .lesson-heading h1 { margin: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .lesson-task-summary { color: var(--muted); font-size: .8rem; white-space: nowrap; }
 .content-panel { padding: 22px; background: #fff; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
 .secondary-page .panel-title { margin: 0 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 1.1rem; font-weight: 700; }
@@ -335,8 +335,8 @@ main:focus { outline: none; }
 .curriculum-anchors a { color: var(--primary-color); text-underline-offset: 3px; }
 .curriculum-body :focus-visible { outline-offset: -3px; }
 .lesson-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; }
-.lesson-pagination .btn { white-space: normal; max-width: 100%; }
-.lesson-pagination .btn span { display: block; max-width: 240px; font-size: .75rem; margin-top: 4px; }
+.lesson-pagination .btn { white-space: normal; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.lesson-pagination .btn span { display: block; min-width: 0; max-width: 240px; font-size: .75rem; margin-top: 4px; }
 @media (min-width: 992px) {
     .curriculum-panel { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); }
     .curriculum-heading { flex-shrink: 0; }
@@ -370,6 +370,7 @@ main:focus { outline: none; }
 .management-table { background:white; border:1px solid var(--line); border-radius:10px; padding:12px; }
 .management-table td, .management-table th { padding:14px; }
 .management-table td { overflow-wrap:anywhere; max-width:450px; }
+.management-notebook-title { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .management-form { display:grid; gap:20px; max-width:850px; }
 .management-form fieldset { border:1px solid var(--line); padding:20px; border-radius:8px; display:grid; gap:16px; }
 .management-form legend { font-size:1rem; font-weight:600; float:none; width:auto; }

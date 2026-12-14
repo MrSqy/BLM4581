@@ -40,7 +40,7 @@ else
 @foreach (var n in Model.Kayitlar)
 {
     <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div><a asp-page="/Notebooklar/Detay" asp-route-id="@n.Id">@n.Baslik</a><br /><small class="text-muted">@(Model.Egitimler.FirstOrDefault(e => e.Id == n.EgitimId)?.Kod) · Sürüm @n.Surum</small></div>
+        <div class="management-notebook-title"><a asp-page="/Notebooklar/Detay" asp-route-id="@n.Id">@n.Baslik</a><br /><small class="text-muted">@(Model.Egitimler.FirstOrDefault(e => e.Id == n.EgitimId)?.Kod) · Sürüm @n.Surum</small></div>
         <a asp-page="./Notebooklar" asp-route-silId="@n.Id">Sil</a>
     </li>
 }

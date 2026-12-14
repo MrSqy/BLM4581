@@ -13,7 +13,7 @@
         </select><span asp-validation-for="KategoriId" class="text-danger field-error"></span>
     </div>
     <div class="col-md-5"><label asp-for="Q" class="form-label">Ders adı veya kodu</label><input asp-for="Q" class="form-control" type="search" placeholder="Örneğin: Koleksiyonlar veya PY-03" maxlength="100" /><span asp-validation-for="Q" class="text-danger field-error"></span></div>
-    <div class="col-md-3 d-flex gap-2"><button class="btn btn-primary" type="submit">Filtrele</button><a asp-page="/Egitimler/Index" class="btn btn-outline-primary">Temizle</a></div>
+    <div class="col-md-3 d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">Filtrele</button><a asp-page="/Egitimler/Index" class="btn btn-outline-primary">Temizle</a></div>
 </form>
 @if (Model.Hata is not null)
 {
